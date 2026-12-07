@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
-import { AgentPanel } from '../components/AgentPanel';
-import { COUNTRY } from '../lib/agent';
+import { OrderChecks } from '../components/OrderChecks';
+import { COUNTRY } from '../lib/checks';
 import { lineProduct, lineTotal, money, useStore } from '../lib/store';
 
 const when = (t: number) => new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
@@ -10,7 +10,7 @@ export function Orders() {
   return (
     <div className="wrap section">
       <h1>Orders</h1>
-      <p className="muted" style={{ marginTop: 6 }}>Placed and blocked orders from this browser.</p>
+      <p className="muted" style={{ marginTop: 6 }}>Your confirmed orders, and any we stopped because a safety check failed.</p>
       <div className="card" style={{ marginTop: 20, overflow: 'hidden' }}>
         {orders.length ? (
           <table className="table">
@@ -34,10 +34,10 @@ export function Orders() {
                   </td>
                   <td className="small">{when(o.createdAt)}</td>
                   <td className="small">{o.address.city}, {COUNTRY[o.address.country]}</td>
-                  <td className="small">{o.checks.length ? `${o.checks.filter((c) => c.state === 'paid').length}/${o.checks.length} passed` : 'none needed'}</td>
+                  <td className="small">{o.checks.length ? `${o.checks.filter((c) => c.ok).length} of ${o.checks.length} passed` : 'Not needed'}</td>
                   <td>{money(o.subtotal)}</td>
                   <td>
-                    <span className={`pill ${o.status === 'placed' ? 'pay' : 'refund'}`}>{o.status === 'placed' ? 'Placed' : 'Blocked'}</span>
+                    <span className={`pill ${o.status === 'placed' ? 'pay' : 'refund'}`}>{o.status === 'placed' ? 'Confirmed' : 'Stopped'}</span>
                   </td>
                 </tr>
               ))}
@@ -65,17 +65,19 @@ export function OrderPage() {
         <div className="stack" style={{ gap: 20 }}>
           <div className="card result-hero">
             <span className={`pill ${o.status === 'placed' ? 'pay' : 'refund'}`} style={{ justifySelf: 'start' }}>
-              {o.status === 'placed' ? 'Order placed' : 'Order blocked'}
+              {o.status === 'placed' ? 'Confirmed' : 'Stopped by safety checks'}
             </span>
-            <h1 style={{ fontSize: 28 }}>{o.status === 'placed' ? `Order ${o.id} is confirmed` : `Order ${o.id} was not placed`}</h1>
+            <h1 style={{ fontSize: 28 }}>{o.status === 'placed' ? `Order ${o.id} is confirmed` : `We stopped order ${o.id}`}</h1>
             <p className="muted">
               {o.status === 'placed'
-                ? `${money(o.subtotal)} ordered for ${o.address.clinic}. You will receive the invoice and shipping documents by email (demo: nothing is sent).`
-                : `The procurement agent stopped this order: ${o.reason ?? 'a check failed'}. ${money(o.subtotal)} was not spent, and the failed checks were refunded.`}
+                ? `${money(o.subtotal)} for ${o.address.clinic}. Your invoice and shipping documents will follow by email.`
+                : `${o.reasons?.[0] ?? 'A safety check failed.'} The order was not placed and you have not been charged. You can choose another batch or delivery address and try again.`}
             </p>
-            <span className="tiny muted">{when(o.createdAt)} · {o.network}</span>
+            <span className="tiny muted">{when(o.createdAt)}</span>
           </div>
-          {o.checks.length > 0 && <AgentPanel results={o.checks} decision={o.status} orderValue={o.subtotal} network={o.network} reason={o.reason} />}
+          {o.checks.length > 0 && (
+            <OrderChecks rows={o.checks.map((c) => ({ ...c, state: 'done' as const }))} decision={o.status} orderValue={o.subtotal} reasons={o.reasons} />
+          )}
         </div>
         <aside className="card pad">
           <h3>Items</h3>
@@ -89,9 +91,15 @@ export function OrderPage() {
                 <span>{money(lineTotal(l))}</span>
               </div>
             ))}
+            {o.protection > 0 && (
+              <div className="sum-row small">
+                <span>Order protection</span>
+                <span>{money(o.protection)}</span>
+              </div>
+            )}
             <div className="sum-row sum-total">
-              <span>Subtotal</span>
-              <span>{money(o.subtotal)}</span>
+              <span>Total</span>
+              <span>{money(o.subtotal + (o.protection ?? 0))}</span>
             </div>
           </div>
           <h3 style={{ marginTop: 20 }}>Ship to</h3>

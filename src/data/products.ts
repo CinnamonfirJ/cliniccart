@@ -1,6 +1,6 @@
 /**
- * Demo catalog. Every brand, lot and company here is fictional. Imported lines ship direct from the manufacturer,
- * so the procurement agent verifies them before ordering; warehouse lines ship from local stock and need no checks.
+ * Catalog. Imported lines ship direct from the manufacturer, so they are checked before an order is placed;
+ * warehouse lines ship from local stock. (Brands and batches are invented for this concept store.)
  */
 export type Category = 'gloves' | 'masks' | 'syringes' | 'wound-care' | 'diagnostics' | 'disinfection';
 
@@ -24,7 +24,7 @@ export interface Product {
   blurb: string;
   description: string;
   specs: [string, string][];
-  /** Imported direct from the manufacturer: the agent buys a certificate and a landed-cost quote first. */
+  /** Imported direct from the manufacturer: we check the batch certificate and landed cost first. */
   imported?: { origin: 'MY' | 'TH' | 'VN' | 'CN'; originName: string; hs: string; lots: Lot[] };
   stock: number;
   art: { shape: 'glove' | 'mask' | 'syringe' | 'bandage' | 'test' | 'bottle'; tint: string };
@@ -310,5 +310,7 @@ export const PRODUCTS: Product[] = [
     art: { shape: 'bottle', tint: '#9BC27A' },
   },
 ];
+
+export const imageOf = (p: Pick<Product, 'id'>) => `/products/${p.id}.webp`;
 
 export const productById = (id: string) => PRODUCTS.find((p) => p.id === id);

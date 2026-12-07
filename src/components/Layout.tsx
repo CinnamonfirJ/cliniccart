@@ -9,12 +9,10 @@ export function Layout({ children }: { children: ReactNode }) {
   const [q, setQ] = useState('');
   return (
     <>
-      <div className="demo-banner">
+      <div className="top-banner">
         <div className="wrap row between">
-          <span>
-            <b>Demo storefront.</b> Not a real shop: no real orders, payments or sign-in. Built to demonstrate PennyHound.
-          </span>
-          <Link to="/about">How it works</Link>
+          <span>Free delivery in Lagos on orders over $500 · Net-30 invoicing for registered clinics</span>
+          <span className="hide-sm">Questions? orders@cliniccart.example</span>
         </div>
       </div>
       <header className="header">
@@ -48,8 +46,8 @@ export function Layout({ children }: { children: ReactNode }) {
             <NavLink to="/account" className="nav-link">
               Account
             </NavLink>
-            <NavLink to="/agent" className="nav-link">
-              Procurement agent
+            <NavLink to="/assistant" className="nav-link">
+              AI assistant
             </NavLink>
             <Link to="/cart" className="cart-btn">
               Cart <span className="cart-count">{count}</span>
@@ -74,13 +72,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="wrap footer-grid">
           <div className="stack">
             <span className="logo">ClinicCart</span>
-            <p className="small">
-              A demo medical-supplies storefront. Brands, lots and companies are fictional. Imported orders are checked by a procurement agent that buys its facts through{' '}
-              <a className="link" href="https://pennyhound-mainnet.onrender.com" target="_blank" rel="noreferrer" style={{ display: 'inline' }}>
-                PennyHound
-              </a>
-              .
-            </p>
+            <p className="small">Medical supplies for clinics and pharmacies in Nigeria, Ghana and Kenya. Factory-direct orders are checked before we confirm them.</p>
           </div>
           <div>
             <h4>Shop</h4>
@@ -94,13 +86,16 @@ export function Layout({ children }: { children: ReactNode }) {
             <h4>Your clinic</h4>
             <Link to="/orders">Orders</Link>
             <Link to="/account">Account</Link>
-            <Link to="/agent">Procurement agent</Link>
+            <Link to="/assistant">Order with an AI assistant</Link>
           </div>
           <div>
-            <h4>About</h4>
+            <h4>Help</h4>
             <Link to="/about">How ordering works</Link>
-            <Link to="/about#demo">About this demo</Link>
+            <Link to="/about#checks">Order safety checks</Link>
           </div>
+        </div>
+        <div className="wrap tiny muted" style={{ marginTop: 24 }}>
+          © 2026 ClinicCart. Concept store: orders are not fulfilled and no payment is taken.
         </div>
       </footer>
     </>

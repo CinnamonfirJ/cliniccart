@@ -4,45 +4,43 @@ export function About() {
   return (
     <div className="wrap section" style={{ maxWidth: 820 }}>
       <span className="eyebrow">How ordering works</span>
-      <h1 style={{ marginTop: 8 }}>Imported orders are checked before they are placed</h1>
+      <h1 style={{ marginTop: 8 }}>Factory-direct prices, without the guesswork</h1>
       <div className="stack" style={{ gap: 16, marginTop: 20 }}>
         <p>
-          Direct-import products ship from the manufacturer, so three facts decide whether the order is safe: today's exchange rate into your currency, the certificate of analysis for the exact lot, and the
-          landed cost after duty, VAT and levies. Getting any of them wrong can cost far more than the data did.
+          Some of our products ship straight from the manufacturer. That keeps prices low, but three things decide whether an import is a good order: the quality certificate for the exact batch, today's
+          exchange rate into your currency, and the duties and taxes you'll pay at the border. A wrong answer on any of them can cost far more than the order saves.
         </p>
-        <p>
-          ClinicCart's procurement agent buys each fact from an independent data seller through <b>PennyHound</b>. PennyHound holds each one-cent payment in escrow on X Layer and settles it with an on-chain
-          circuit that checks the delivery against what the seller promised when it quoted:
-        </p>
-        <div className="card pad stack" style={{ gap: 10 }}>
-          <div className="row" style={{ alignItems: 'flex-start' }}>
-            <span className="pill pay">1</span>
-            <span>Delivered as promised (the sealed document, or a value inside the quoted band, on time): the seller is paid.</span>
-          </div>
-          <div className="row" style={{ alignItems: 'flex-start' }}>
-            <span className="pill refund">0</span>
-            <span>Wrong, late or missing: the agent is refunded in the same transaction, and the seller's bond pays a penalty when one is posted.</span>
-          </div>
+        <h2 id="checks" style={{ marginTop: 8 }}>Order safety checks</h2>
+        <p>Before we confirm a factory-direct order, we check all three with independent sources:</p>
+        <div className="card pad stack" style={{ gap: 12 }}>
+          {[
+            ['Quality certificate', "The certificate for your batch must match the one the manufacturer registered. A mismatch can mean a counterfeit or relabelled batch."],
+            ['Exchange rate', "We confirm today's market rate so your order is priced correctly in your currency."],
+            ['Import duties and taxes', 'We confirm the duty, VAT and levies for your delivery country, so there are no surprises at customs.'],
+          ].map(([t, d]) => (
+            <div key={t} className="row" style={{ alignItems: 'flex-start' }}>
+              <span className="pill pay">✓</span>
+              <span>
+                <b>{t}.</b> {d}
+              </span>
+            </div>
+          ))}
         </div>
-        <p>The agent places the order only when every check returned 1. Otherwise the order is blocked and nothing is spent on it.</p>
-        <p className="small muted">
-          Protected Checkout is priced at 15 basis points of the order value (minimum $0.25, maximum $25). That figure is shown for illustration; this demo takes no payment.
-        </p>
-        <h2 id="demo" style={{ marginTop: 16 }}>About this demo</h2>
         <p>
-          ClinicCart is not a real shop. Products, brands, lots and companies are fictional, there is no sign-in and no payment, and nothing ships. The PennyHound calls are real: they settle on X Layer
-          testnet or mainnet, depending on the agent settings, and every receipt links to the chain.
+          If every check passes, we place your order. If any check fails, or a source doesn't answer, we stop the order and you aren't charged. You can pick another batch or delivery address and try
+          again.
         </p>
+        <h2 style={{ marginTop: 8 }}>Order protection</h2>
         <p>
-          The data sellers are PennyHound demo sellers with two scripted faults, labelled in their responses: lot <span className="mono">NTR-2611-C</span> ships a certificate that differs from the sealed
-          one, and the tariff engine for Ghana drops the connection after payment.
+          Factory-direct orders carry an order protection charge of 0.15% of the order value (at least $0.25, at most $25), which pays for the checks. On a $1,900 order that's $2.85. We pay the checking
+          services only when they deliver accurate, on-time answers; our order-protection partner, PennyHound, refunds us automatically when they don't.
         </p>
         <div className="row" style={{ marginTop: 8 }}>
-          <Link to="/agent" className="btn btn-primary">
-            Set up the agent
+          <Link to="/product/nitrile-exam-m" className="btn btn-primary">
+            Shop nitrile gloves
           </Link>
-          <Link to="/product/nitrile-exam-m" className="btn btn-ghost">
-            Try an order
+          <Link to="/assistant" className="btn btn-ghost">
+            Order with an AI assistant
           </Link>
         </div>
       </div>

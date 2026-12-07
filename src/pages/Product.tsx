@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CATEGORIES, PRODUCTS, productById } from '../data/products';
-import { ProductArt } from '../components/ProductArt';
+import { CATEGORIES, PRODUCTS, imageOf, productById } from '../data/products';
 import { ProductCard } from '../components/ProductCard';
 import { Qty } from '../components/Qty';
 import { Stars } from '../components/Stars';
@@ -41,15 +40,13 @@ export function ProductPage() {
       <div className="pdp">
         <div>
           <div className="card pdp-art">
-            <ProductArt art={p.art} size={330} label={chosen?.lot} />
+            <img src={imageOf(p)} alt={p.name} width={440} height={440} />
           </div>
-          <div className="pdp-thumbs" aria-hidden>
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} style={{ opacity: i ? 0.7 : 1 }}>
-                <ProductArt art={p.art} size={70} />
-              </div>
-            ))}
-          </div>
+          {chosen && (
+            <p className="tiny muted" style={{ marginTop: 8 }}>
+              Batch <span className="mono">{chosen.lot}</span> · made {chosen.made} · ships from {p.imported!.originName}
+            </p>
+          )}
         </div>
 
         <div className="stack" style={{ gap: 16, alignContent: 'start' }}>
@@ -67,7 +64,7 @@ export function ProductPage() {
             <div className="stack" style={{ gap: 8 }}>
               <div className="row between">
                 <b className="small">Size and batch</b>
-                <span className="tiny muted">Ships direct from {p.imported.originName}</span>
+                <span className="tiny muted">Factory direct from {p.imported.originName}</span>
               </div>
               <div className="opt-list" role="radiogroup" aria-label="Batch">
                 {p.imported.lots.map((l) => (
@@ -105,10 +102,10 @@ export function ProductPage() {
 
           {p.imported ? (
             <div className="notice">
-              <span aria-hidden>🛡</span>
+              <span aria-hidden>✓</span>
               <span>
-                <b>Checked before you are charged.</b> For direct imports our procurement agent buys the live exchange rate, this lot's certificate of analysis and the landed cost through PennyHound. If any
-                of them is wrong or missing, the order is blocked and nothing is spent.
+                <b>Checked before we order.</b> We confirm this batch's quality certificate, today's exchange rate and your import duties with independent sources. If anything doesn't match, we stop the order
+                and you aren't charged.
               </span>
             </div>
           ) : (
@@ -152,7 +149,7 @@ export function ProductPage() {
               <div key={r.who} className="review">
                 <Stars value={r.stars} />
                 <span>{r.text}</span>
-                <span className="tiny muted">{r.who} · sample review</span>
+                <span className="tiny muted">{r.who}</span>
               </div>
             ))}
           </div>

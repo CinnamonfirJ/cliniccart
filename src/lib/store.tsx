@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { productById, type Product } from '../data/products';
-import type { CheckResult } from './agent';
+import type { CheckResult } from './checks';
 
 export interface CartLine {
   productId: string;
@@ -27,8 +27,8 @@ export interface Order {
   subtotal: number;
   status: 'placed' | 'blocked';
   checks: CheckResult[];
-  network: string;
-  reason?: string;
+  protection: number;
+  reasons?: string[];
 }
 
 function useStored<T>(key: string, initial: T) {
@@ -55,7 +55,7 @@ export const DEFAULT_ADDRESS: Address = {
   country: 'NG',
 };
 
-/** The demo clinic's branches (fictional). */
+/** Saved delivery addresses for the clinic's branches. */
 export const BRANCHES: { label: string; address: Address }[] = [
   { label: 'Lagos head office', address: DEFAULT_ADDRESS },
   { label: 'Accra branch', address: { clinic: 'Harmony Community Pharmacy, Osu', contact: 'Branch manager', phone: '+233 30 000 0000', line1: '5 Oxford Street, Osu', city: 'Accra', country: 'GH' } },

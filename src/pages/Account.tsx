@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { COUNTRY } from '../lib/agent';
+import { COUNTRY } from '../lib/checks';
 import { money, useStore, type Address } from '../lib/store';
 
 export function Account() {
@@ -9,7 +9,7 @@ export function Account() {
   return (
     <div className="wrap section">
       <h1>Account</h1>
-      <p className="muted" style={{ marginTop: 6 }}>Demo account: there is no sign-in, and these details stay in this browser.</p>
+      <p className="muted" style={{ marginTop: 6 }}>Your clinic's details, used for delivery and invoices.</p>
       <div className="two" style={{ paddingTop: 20 }}>
         <div className="card pad stack" style={{ gap: 14 }}>
           <h3>Clinic details</h3>
@@ -50,7 +50,7 @@ export function Account() {
             <b>{placed.length}</b>
           </div>
           <div className="sum-row">
-            <span>Orders blocked by the agent</span>
+            <span>Orders stopped by safety checks</span>
             <b>{orders.length - placed.length}</b>
           </div>
           <div className="sum-row">
@@ -59,7 +59,7 @@ export function Account() {
           </div>
           <div className="sum-row">
             <span>Payment terms</span>
-            <span>Net 30 (demo)</span>
+            <span>Net 30</span>
           </div>
           <Link to="/orders" className="btn btn-ghost btn-block">
             View orders

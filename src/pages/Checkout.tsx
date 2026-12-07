@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AgentPanel } from '../components/AgentPanel';
-import { COUNTRY, plan, run, type CheckResult } from '../lib/agent';
-import { gatewayOf, getConfig, loadSettings, networkLabel, protectionFee } from '../lib/pennyhound';
+import { OrderChecks, type Running } from '../components/OrderChecks';
+import { COUNTRY, decide, planChecks, protectionFee, type CheckResult, type CheckSpec } from '../lib/checks';
 import { BRANCHES, lineProduct, lineTotal, money, useStore, type Address, type Order } from '../lib/store';
 
 export function Checkout() {
   const store = useStore();
   const { address, setAddress, addOrder, clear } = store;
-  // Once the agent starts, the page shows the order as it was, even after a placed order empties the cart.
+  // Once the checks start, the page shows the order as it was, even after a placed order empties the cart.
   const [snapshot, setSnapshot] = useState<{ cart: typeof store.cart; subtotal: number }>();
   const cart = snapshot?.cart ?? store.cart;
   const subtotal = snapshot?.subtotal ?? store.subtotal;
@@ -16,13 +15,11 @@ export function Checkout() {
   const [step, setStep] = useState<1 | 2>(1);
   const [delivery, setDelivery] = useState<'sea' | 'air'>('sea');
   const [payment, setPayment] = useState<'invoice' | 'transfer'>('invoice');
-  const [results, setResults] = useState<CheckResult[]>([]);
+  const [rows, setRows] = useState<Running[]>([]);
   const [decision, setDecision] = useState<'running' | 'placed' | 'blocked' | null>(null);
-  const [reason, setReason] = useState<string>();
+  const [reasons, setReasons] = useState<string[]>();
   const [error, setError] = useState<string>();
   const [orderId, setOrderId] = useState<string>();
-  const settings = loadSettings();
-  const apiKey = settings.keys[settings.network];
   const imported = cart.some((l) => lineProduct(l)?.imported);
 
   useEffect(() => {
@@ -31,31 +28,48 @@ export function Checkout() {
 
   const set = (k: keyof Address) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setAddress({ ...address, [k]: e.target.value } as Address);
 
+  async function checkOne(spec: CheckSpec): Promise<CheckResult> {
+    const r = await fetch('/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ spec }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error ?? `Checks unavailable (${r.status})`);
+    return j as CheckResult;
+  }
+
   async function placeOrder() {
     setError(undefined);
-    setReason(undefined);
+    setReasons(undefined);
     setSnapshot({ cart: store.cart, subtotal: store.subtotal });
+    const lines = store.cart;
+    const value = store.subtotal;
     const id = `CC-${Date.now().toString(36).toUpperCase().slice(-6)}`;
-    const save = (status: Order['status'], checks: CheckResult[], why?: string) => {
-      addOrder({ id, createdAt: Date.now(), lines: cart, address, subtotal, status, checks, network: networkLabel(settings), reason: why });
+    const save = (status: Order['status'], checks: CheckResult[], why?: string[]) => {
+      addOrder({ id, createdAt: Date.now(), lines, address, subtotal: value, status, checks, protection: checks.length ? protectionFee(value) : 0, reasons: why });
       setOrderId(id);
       if (status === 'placed') clear();
     };
-    if (!imported) return save('placed', []), setDecision('placed');
-    if (!apiKey) return setError('The procurement agent has no PennyHound API key for this network yet. Set it up first.');
+    const specs = planChecks(lines, address.country);
+    if (!specs.length) {
+      setDecision('placed');
+      return save('placed', []);
+    }
     setDecision('running');
+    const done: CheckResult[] = [];
+    const show = (running?: number) =>
+      setRows(specs.map((sp, i) => (done[i] ? { ...done[i], state: 'done' as const } : { key: sp.key, title: sp.title, state: i === running ? ('running' as const) : ('waiting' as const) })));
     try {
-      const gw = gatewayOf(settings);
-      const cfg = await getConfig(gw);
-      const p = plan(cart, address, cfg);
-      setResults(p.checks.map((c) => ({ key: c.key, title: c.title, seller: c.seller, state: 'waiting', summary: 'Waiting' })));
-      const out = await run(p, gw, apiKey, setResults);
-      setReason(out.reason);
-      setDecision(out.placed ? 'placed' : 'blocked');
-      save(out.placed ? 'placed' : 'blocked', out.results, out.reason);
+      for (const [i, spec] of specs.entries()) {
+        show(i);
+        done[i] = await checkOne(spec);
+      }
+      show();
+      const d = decide(done);
+      setReasons(d.reasons);
+      setDecision(d.placed ? 'placed' : 'blocked');
+      save(d.placed ? 'placed' : 'blocked', done, d.reasons);
     } catch (e: any) {
       setDecision(null);
-      setError(String(e?.message ?? e));
+      setRows([]);
+      setError(`We couldn't run the order checks right now, so nothing was ordered. ${String(e?.message ?? e)}`);
     }
   }
 
@@ -179,19 +193,10 @@ export function Checkout() {
                     </label>
                   ))}
                 </div>
-                <p className="tiny muted">Demo: no payment is taken and no order is shipped.</p>
               </div>
 
-              {imported && !apiKey && (
-                <div className="alert warn">
-                  This order has direct-import lines, so the procurement agent must check them first. It has no PennyHound key for {networkLabel(settings)} yet.{' '}
-                  <Link to="/agent" className="link">
-                    Set up the agent
-                  </Link>
-                </div>
-              )}
               {error && <div className="alert err">{error}</div>}
-              {(results.length > 0 || busy) && <AgentPanel results={results} decision={decision} orderValue={subtotal} network={networkLabel(settings)} reason={reason} />}
+              {rows.length > 0 && <OrderChecks rows={rows} decision={decision === 'running' || !decision ? 'checking' : decision} orderValue={subtotal} reasons={reasons} />}
               {orderId && (
                 <div className="row">
                   <Link to={`/order/${orderId}`} className="btn btn-primary">
@@ -220,23 +225,31 @@ export function Checkout() {
                 <span>{money(lineTotal(l))}</span>
               </div>
             ))}
-            <div className="sum-row sum-total">
+            <div className="sum-row" style={{ borderTop: '1px solid var(--line)', marginTop: 8, paddingTop: 10 }}>
               <span>Subtotal</span>
               <span>{money(subtotal)}</span>
             </div>
             {imported && (
-              <div className="sum-row muted small">
-                <span>Protected Checkout (15 bps)</span>
+              <div className="sum-row small">
+                <span>Order protection (0.15%)</span>
                 <span>{money(protectionFee(subtotal))}</span>
               </div>
             )}
+            <div className="sum-row small muted">
+              <span>Shipping</span>
+              <span>{delivery === 'sea' ? 'Included' : 'On invoice'}</span>
+            </div>
+            <div className="sum-row sum-total">
+              <span>Total</span>
+              <span>{money(subtotal + (imported ? protectionFee(subtotal) : 0))}</span>
+            </div>
           </div>
           {step === 2 && (
-            <button className="btn btn-primary btn-block" style={{ marginTop: 16 }} onClick={placeOrder} disabled={busy || !!orderId || (imported && !apiKey)}>
-              {busy ? 'Agent is checking…' : imported ? 'Verify and place order' : 'Place order'}
+            <button className="btn btn-primary btn-block" style={{ marginTop: 16 }} onClick={placeOrder} disabled={busy || !!orderId}>
+              {busy ? 'Checking your order…' : 'Place order'}
             </button>
           )}
-          {imported && <p className="tiny muted" style={{ marginTop: 10 }}>Before ordering, the agent pays one cent per check through PennyHound. A failed check is refunded on-chain.</p>}
+          {imported && <p className="tiny muted" style={{ marginTop: 10 }}>Factory-direct items are checked before we confirm your order. If a check fails, we stop the order and you aren't charged.</p>}
         </aside>
       </div>
     </div>

@@ -9,7 +9,7 @@ import { Cart } from './pages/Cart';
 import { Checkout } from './pages/Checkout';
 import { OrderPage, Orders } from './pages/Orders';
 import { Account } from './pages/Account';
-import { AgentPage } from './pages/Agent';
+import { Assistant } from './pages/Assistant';
 import { About } from './pages/About';
 
 function ScrollTop() {
@@ -36,7 +36,7 @@ export function App() {
             <Route path="/orders" element={<Orders />} />
             <Route path="/order/:id" element={<OrderPage />} />
             <Route path="/account" element={<Account />} />
-            <Route path="/agent" element={<AgentPage />} />
+            <Route path="/assistant" element={<Assistant />} />
             <Route path="/about" element={<About />} />
             <Route path="*" element={<div className="wrap section"><h1>Page not found</h1></div>} />
           </Routes>

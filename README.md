@@ -1,42 +1,64 @@
 # ClinicCart
 
-A demo medical-supplies storefront built to demonstrate [PennyHound](https://pennyhound-mainnet.onrender.com). **Not a real shop:** the products, brands, lots and companies are fictional. There is no sign-in and no payment, and nothing ships.
+A medical-supplies store for clinics and pharmacies in Nigeria, Ghana and Kenya. It is a concept store: the products, brands and batches are invented, there is no sign-in or payment, and nothing ships.
 
-What is real: before a direct-import order is placed, ClinicCart's procurement agent buys three facts through PennyHound. Each one-cent payment is held in escrow on X Layer and settled by an on-chain circuit.
+What is real: before ClinicCart confirms a factory-direct order, it runs three checks through [PennyHound](https://pennyhound-mainnet.onrender.com). Each check is a one-cent data purchase. The money is held in escrow on X Layer and released or refunded by an on-chain circuit. Shoppers never see any of this. They only see "Verified" or "Could not be verified", and a stopped or confirmed order.
 
-| Check | PennyHound seller | Template |
+| Check shown to the shopper | PennyHound seller | Template |
 |---|---|---|
-| Exchange rate, USD → destination currency | FX live rate | B (within ±5 bps of the quote) |
-| Certificate of analysis for each imported lot | Batch certificate | E (exactly the sealed document) |
-| Landed cost (duty, VAT, levies) | Landed cost | B |
+| Today's exchange rate | FX live rate | B (within ±5 bps of the quote) |
+| Quality certificate for the batch | Batch certificate | E (exactly the sealed document) |
+| Import duties and taxes | Landed cost | B |
 
-The agent places the order only if every check returned 1. Otherwise it blocks the order, and the failed checks are refunded on-chain.
+An order is placed only if every check passes. Otherwise it is stopped, and the failed checks are refunded on-chain.
 
-## Demo scenarios
+## Scenarios
 
 | Order | Result |
 |---|---|
-| Lot **NTR-2611-C**, ship to the **Accra** branch | Rate paid. The certificate differs from the sealed one: refunded. The Ghana tariff engine drops the call: refunded. **Order blocked.** |
-| Lot **NTR-2611-A**, ship to **Lagos** | All three paid. **Order placed.** |
+| Nitrile gloves, batch **NTR-2611-C**, deliver to the **Accra branch** | Rate verified. Certificate doesn't match: refunded. Ghana duty provider doesn't answer: refunded. **Order stopped.** |
+| Nitrile gloves, batch **NTR-2611-A**, deliver to **Lagos** | All three verified and paid. **Order confirmed.** |
 
-Both faults are scripted in PennyHound's demo sellers and labelled in their responses.
+Both faults are scripted in PennyHound's demo sellers.
+
+## How it fits together
+
+- `src/`: the store (Vite + React, hash routing).
+- `api/check.ts`: one serverless function (`POST /api/check`) that runs a single check with the store's PennyHound key. The key stays on the server. In development, Vite mounts the same function.
+- `mcp/server.ts`: an MCP server, so an AI purchasing assistant can order from ClinicCart. Its tools are `search_products`, `get_product`, `check_order` and `place_order`. Orders placed through it run the same checks.
+- `src/lib/checks.ts`: the shared check logic and the plain-language results.
 
 ## Run
 
 ```
 npm install
-npm run dev        # http://localhost:5180
-npm run build      # static site in dist/ (hash routing; deploys to Vercel as a Vite project)
+cp .env.example .env.local     # set PENNYHOUND_API_KEY (and PENNYHOUND_GATEWAY for testnet or a local gateway)
+npm run dev                    # http://localhost:5180
+npm run build
 ```
 
-Open **Procurement agent** and pick a network:
+| Variable | Meaning |
+|---|---|
+| `PENNYHOUND_API_KEY` | The store's PennyHound account key (`ck_…`). Without it, factory-direct orders can't be checked. |
+| `PENNYHOUND_GATEWAY` | Defaults to mainnet, `https://pennyhound-mainnet.onrender.com`. Testnet: `https://penny-hound.onrender.com`. |
 
-- **X Layer testnet** (`https://penny-hound.onrender.com`): "Create a test account" gives the agent a key with free test credit.
-- **X Layer mainnet** (`https://pennyhound-mainnet.onrender.com`): spends real USDC. Create and fund an account in the PennyHound dashboard, then paste its API key.
-- **Custom gateway**: e.g. a local PennyHound on `http://localhost:8787`.
+On Vercel, import the repo as a Vite project and set both variables in the project settings.
 
-The API key is kept in this browser's localStorage. ClinicCart never holds a private key: PennyHound's account wallet pays the sellers.
+## Use it from an AI assistant (MCP)
 
-## Pricing shown
+```json
+{
+  "mcpServers": {
+    "cliniccart": {
+      "command": "npx",
+      "args": ["tsx", "mcp/server.ts"],
+      "cwd": "/path/to/cliniccart",
+      "env": { "PENNYHOUND_API_KEY": "ck_…", "PENNYHOUND_GATEWAY": "https://penny-hound.onrender.com" }
+    }
+  }
+}
+```
 
-PennyHound Protected Checkout: 15 bps of the order value (min $0.25, max $25), so $2.85 on a $1,900 order. It is shown for illustration; the demo charges nothing.
+## Order protection fee
+
+Shown at checkout: 0.15% of the order (minimum $0.25, maximum $25), so $2.85 on a $1,900 order. It is illustrative, and no payment is taken.

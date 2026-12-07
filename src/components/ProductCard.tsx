@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
-import type { Product } from '../data/products';
+import { imageOf, type Product } from '../data/products';
 import { money } from '../lib/store';
-import { ProductArt } from './ProductArt';
 import { Stars } from './Stars';
 
 export function ProductCard({ p }: { p: Product }) {
@@ -9,8 +8,8 @@ export function ProductCard({ p }: { p: Product }) {
     <Link to={`/product/${p.id}`} className="card pcard">
       <div className="pcard-art">
         {p.badge && <span className="tag">{p.badge}</span>}
-        {p.imported && <span className="tag import">Direct import</span>}
-        <ProductArt art={p.art} size={130} />
+        {p.imported && <span className="tag import">Factory direct</span>}
+        <img src={imageOf(p)} alt={p.name} loading="lazy" width={220} height={220} />
       </div>
       <div className="pcard-body">
         <span className="tiny muted">{p.brand}</span>
