@@ -86,14 +86,32 @@ export interface Env {
   apiKey: string;
 }
 
-let services: { at: number; gateway: string; ids: Record<string, string> } | null = null;
-async function serviceIds(gateway: string) {
-  if (services && services.gateway === gateway && Date.now() - services.at < 300_000) return services.ids;
+let services: { at: number; gateway: string; ids: Record<string, string>; testToken: boolean } | null = null;
+async function gatewayConfig(gateway: string) {
+  if (services && services.gateway === gateway && Date.now() - services.at < 300_000) return services;
   const r = await fetch(`${gateway}/v1/config`, { signal: AbortSignal.timeout(60_000) });
   if (!r.ok) throw new Error(`order protection service answered ${r.status}`);
-  const ids = (await r.json())?.demo?.services ?? {};
-  services = { at: Date.now(), gateway, ids };
-  return ids as Record<string, string>;
+  const cfg = await r.json();
+  services = { at: Date.now(), gateway, ids: cfg?.demo?.services ?? {}, testToken: !!cfg?.testToken };
+  return services;
+}
+
+/**
+ * Test networks only: if the configured key is missing or rejected (a free-plan gateway forgets accounts when it
+ * restarts) or the account has run out of test credit, sign the store up again. New accounts get free test credit.
+ * Never used against a real-money gateway.
+ */
+let storeKey: { gateway: string; key: string; at: number } | null = null;
+let signingUp: Promise<string> | null = null;
+async function freshTestKey(gateway: string): Promise<string> {
+  signingUp ??= (async () => {
+    const r = await fetch(`${gateway}/v1/accounts`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'ClinicCart store' }), signal: AbortSignal.timeout(120_000) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j?.apiKey) throw new Error(j?.error ?? `sign-up answered ${r.status}`);
+    storeKey = { gateway, key: j.apiKey, at: Date.now() };
+    return j.apiKey as string;
+  })().finally(() => (signingUp = null));
+  return signingUp;
 }
 
 const SERVICE: Record<CheckKind, string> = { fx: 'fxLive', cert: 'batchCert', duty: 'landedCost' };
@@ -118,12 +136,27 @@ const FAIL: Record<CheckKind, { delivered: string; missing: string }> = {
 
 export async function runCheck(spec: CheckSpec, env: Env): Promise<CheckResult> {
   const base = { key: spec.key, kind: spec.kind, title: spec.title };
-  const ids = await serviceIds(env.gateway);
-  const id = ids[SERVICE[spec.kind]];
+  const cfg = await gatewayConfig(env.gateway);
+  const id = cfg.ids[SERVICE[spec.kind]];
   if (!id) return { ...base, ok: false, status: 'unavailable', headline: 'Check not available', detail: 'This check is not offered right now.', proofUrl: null };
   const qs = new URLSearchParams(queryFor(spec)).toString();
-  const r = await fetch(`${env.gateway}/v1/protected/${id}?${qs}`, { headers: { authorization: `Bearer ${env.apiKey}` }, signal: AbortSignal.timeout(120_000) });
-  const text = await r.text();
+  const call = (key: string) => fetch(`${env.gateway}/v1/protected/${id}?${qs}`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(120_000) });
+  let key = (storeKey?.gateway === env.gateway && storeKey.key) || env.apiKey || (cfg.testToken ? await freshTestKey(env.gateway) : '');
+  let r = await call(key);
+  let text = await r.text();
+  const lowBalance = () => r.status === 402 && /balance|credit|deposit/i.test(text);
+  if (cfg.testToken && (r.status === 401 || lowBalance())) {
+    // a key signed up in the last minute is only waiting for its credit; don't sign up again
+    const justCreated = storeKey?.key === key && Date.now() - storeKey.at < 60_000;
+    if (!justCreated) key = await freshTestKey(env.gateway);
+    // the new account's free credit lands in an on-chain transaction; give it a few seconds
+    for (let i = 0; i < 8; i++) {
+      r = await call(key);
+      text = await r.text();
+      if (!lowBalance()) break;
+      await new Promise((ok) => setTimeout(ok, 2500));
+    }
+  }
   let json: any = null;
   try {
     json = JSON.parse(text);
@@ -150,5 +183,6 @@ export const protectionFee = (orderUsd: number) => Math.min(25, Math.max(0.25, M
 
 export function envFrom(e: Record<string, string | undefined>): Env | null {
   const gateway = (e.PENNYHOUND_GATEWAY ?? 'https://pennyhound-mainnet.onrender.com').replace(/\/$/, '');
-  return e.PENNYHOUND_API_KEY ? { gateway, apiKey: e.PENNYHOUND_API_KEY } : null;
+  // On a test-network gateway the key is optional: the store signs itself up (see freshTestKey).
+  return e.PENNYHOUND_API_KEY || /penny-hound\.onrender\.com|localhost|127\.0\.0\.1/.test(gateway) ? { gateway, apiKey: e.PENNYHOUND_API_KEY ?? '' } : null;
 }
