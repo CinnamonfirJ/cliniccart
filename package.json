@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "mcp": "tsx mcp/server.ts"
+    "mcp": "tsx mcp/server.ts",
+    "start": "tsx server.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

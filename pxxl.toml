@@ -1,0 +1,8 @@
+# Pxxl: run ClinicCart as a Node web service (serves dist/ and POST /api/check, health at /health).
+# Secrets to set in the Pxxl dashboard: PENNYHOUND_API_KEY, PENNYHOUND_GATEWAY.
+[build]
+installCommand = "npm install"
+buildCommand = "npm run build"
+startCommand = "npm start"
+port = 3000
+nodeVersion = "24"

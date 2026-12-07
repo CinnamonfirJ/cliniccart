@@ -44,6 +44,8 @@ npm run build
 
 On Vercel, import the repo as a Vite project and set both variables in the project settings.
 
+**Any host that runs Node (Pxxl, Render, a VPS):** `npm run build && npm start` runs `server.ts`, which serves the site and `POST /api/check` on `$PORT` (default 3000), with a health check at `/health`. Static hosting alone is not enough: the checks need the server. On Pxxl, `pxxl.toml` already sets the build and start commands; add both variables under **Secrets** and redeploy.
+
 ## Use it from an AI assistant (MCP)
 
 ```json
